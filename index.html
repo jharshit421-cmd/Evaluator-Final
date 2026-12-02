@@ -64,7 +64,7 @@
       border: 1px solid transparent;
       color: #e4e4e7;
       height: 30px;
-      padding: 0 9px;
+      padding: 0 8px;
       border-radius: 4px;
       cursor: pointer;
       font-size: 13px;
@@ -80,10 +80,10 @@
       background: var(--btn-active);
       border-color: #71717a;
       color: #ffffff;
-      box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
     }
 
-    .t-select {
+    .t-select, .t-size-input {
       background: #18181b;
       color: #f4f4f5;
       border: 1px solid #4b4b52;
@@ -91,7 +91,12 @@
       height: 28px;
       padding: 0 6px;
       font-size: 12px;
-      cursor: pointer;
+    }
+
+    .t-size-input {
+      width: 48px;
+      text-align: center;
+      font-weight: 600;
     }
 
     .red-dot {
@@ -131,6 +136,7 @@
     .page-wrapper.cursor-stamp { cursor: crosshair; }
     .page-wrapper.cursor-text { cursor: text; }
     .page-wrapper.cursor-pen { cursor: cell; }
+    .page-wrapper.cursor-eraser { cursor: not-allowed; }
 
     .draw-canvas, .annotation-layer {
       position: absolute;
@@ -153,6 +159,19 @@
       pointer-events: none;
     }
 
+    /* Enable clicking stamps when Eraser is active */
+    .cursor-eraser .red-tick,
+    .cursor-eraser .red-cross {
+      pointer-events: auto;
+      cursor: not-allowed;
+      padding: 4px;
+      border-radius: 4px;
+    }
+    .cursor-eraser .red-tick:hover,
+    .cursor-eraser .red-cross:hover {
+      background: rgba(220, 38, 38, 0.2);
+    }
+
     /* Editable & Movable Red Text Container */
     .red-text-wrapper {
       position: absolute;
@@ -168,6 +187,12 @@
     .red-text-wrapper.selected {
       border-color: rgba(220, 38, 38, 0.6);
       background: rgba(254, 226, 226, 0.15);
+    }
+
+    .cursor-eraser .red-text-wrapper:hover {
+      background: rgba(220, 38, 38, 0.25);
+      border-color: #dc2626;
+      cursor: not-allowed;
     }
 
     .drag-handle {
@@ -186,7 +211,6 @@
 
     .red-text-box {
       color: var(--red-ink);
-      font-weight: 700;
       line-height: 1.25;
       background: transparent;
       outline: none;
@@ -224,34 +248,41 @@
       </span>
       <div class="divider"></div>
 
-      <button id="tool-tick" class="t-btn active" onclick="setTool('tick')" title="Click anywhere for Red Tick (1)">
+      <button id="tool-tick" class="t-btn active" onclick="setTool('tick')" title="Red Tick (1)">
         <span style="color:#ef4444; font-weight:900;">✓</span> Right (1)
       </button>
 
-      <button id="tool-cross" class="t-btn" onclick="setTool('cross')" title="Click anywhere for Red Cross (2)">
+      <button id="tool-cross" class="t-btn" onclick="setTool('cross')" title="Red Cross (2)">
         <span style="color:#ef4444; font-weight:900;">✗</span> Wrong (2)
       </button>
 
-      <button id="tool-text" class="t-btn" onclick="setTool('text')" title="Click to add or click existing text to edit (3)">
-        <span style="color:#ef4444; font-weight:900;">T</span> Text / Marks (3)
+      <button id="tool-text" class="t-btn" onclick="setTool('text')" title="Add or Edit Red Text / Marks (3)">
+        <span style="color:#ef4444; font-weight:900;">T</span> Text (3)
       </button>
 
-      <!-- Font Size Controls for Active or New Text -->
-      <button class="t-btn" onclick="adjustFontSize(-2)" title="Decrease Text Size">A−</button>
-      <select id="font-size-select" class="t-select" onchange="setFontSize(this.value)" title="Text Font Size">
-        <option value="11">11px</option>
-        <option value="13">13px</option>
-        <option value="16" selected>16px</option>
-        <option value="20">20px</option>
-        <option value="24">24px</option>
-        <option value="30">30px</option>
-      </select>
-      <button class="t-btn" onclick="adjustFontSize(2)" title="Increase Text Size">A+</button>
+      <!-- MS Word-style Font Size Input & Stepper -->
+      <button class="t-btn" onclick="adjustFontSize(-1)" title="Decrease Font Size">−</button>
+      <input
+        type="number"
+        id="font-size-input"
+        class="t-size-input"
+        value="16"
+        min="8"
+        max="72"
+        title="Type exact font size (e.g. 12, 14, 16) and press Enter"
+        onchange="setFontSize(this.value)"
+      />
+      <button class="t-btn" onclick="adjustFontSize(1)" title="Increase Font Size">+</button>
+
+      <!-- Bold Toggle -->
+      <button id="btn-bold" class="t-btn active" onclick="toggleBold()" title="Bold Text (Ctrl+B)">
+        <strong style="font-size:14px;">B</strong>
+      </button>
 
       <div class="divider"></div>
 
       <!-- Freehand Draw Tool + Pen Thickness -->
-      <button id="tool-pen" class="t-btn" onclick="setTool('pen')" title="Freehand Red Draw Tool (4)">
+      <button id="tool-pen" class="t-btn" onclick="setTool('pen')" title="Freehand Red Draw (4)">
         ✎ Draw (4)
       </button>
       <select id="pen-width-select" class="t-select" title="Red Pen Thickness">
@@ -260,8 +291,14 @@
         <option value="4">Thick</option>
       </select>
 
+      <!-- Eraser Tool -->
+      <button id="tool-eraser" class="t-btn" onclick="setTool('eraser')" title="Click stamps/text or drag over strokes to erase (5)">
+        ⌫ Eraser (5)
+      </button>
+
       <div class="divider"></div>
-      <button class="t-btn" onclick="undoLast()" title="Undo last mark (Ctrl+Z)">↩ Undo</button>
+      <button class="t-btn" onclick="undoLast()" title="Undo (Ctrl+Z)">↩ Undo</button>
+      <button class="t-btn" onclick="redoLast()" title="Redo (Ctrl+Y)">↪ Redo</button>
     </div>
 
     <!-- Right: Zoom, Print & Download -->
@@ -283,7 +320,7 @@
   <main id="viewer-container">
     <div class="empty-state">
       <h3>Click "Open File" in the top-left toolbar to load an answer sheet</h3>
-      <p>Red Ink Only: ✓ Right (1) • ✗ Wrong (2) • T Text/Marks with Font Size (3) • ✎ Freehand Draw (4)</p>
+      <p>✓ Right (1) • ✗ Wrong (2) • T Text with Size & Bold (3) • ✎ Draw (4) • ⌫ Eraser (5) • Undo/Redo</p>
     </div>
   </main>
 
@@ -291,37 +328,47 @@
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
-    let currentTool = 'tick';
+    let currentTool = 'tick'; // 'tick' | 'cross' | 'text' | 'pen' | 'eraser'
     let currentScale = 1.3;
     let currentFontSize = 16;
+    let currentBold = true;
     let selectedTextId = null;
     let originalPdfBytes = null;
     let originalFileName = 'evaluated_copy.pdf';
+
     let items = [];
+    let undoStack = [];
+    let redoStack = [];
+
+    function saveHistory() {
+      undoStack.push(JSON.stringify(items));
+      if (undoStack.length > 60) undoStack.shift();
+      redoStack = [];
+    }
 
     function setTool(tool) {
       currentTool = tool;
-      ['tick', 'cross', 'text', 'pen'].forEach(t => {
+      ['tick', 'cross', 'text', 'pen', 'eraser'].forEach(t => {
         document.getElementById('tool-' + t).classList.toggle('active', t === tool);
       });
       document.querySelectorAll('.page-wrapper').forEach(w => {
         w.className = 'page-wrapper ' + (
-          tool === 'text' ? 'cursor-text' : tool === 'pen' ? 'cursor-pen' : 'cursor-stamp'
+          tool === 'text' ? 'cursor-text' :
+          tool === 'pen' ? 'cursor-pen' :
+          tool === 'eraser' ? 'cursor-eraser' : 'cursor-stamp'
         );
       });
     }
 
     function setFontSize(val) {
-      const size = Math.min(48, Math.max(8, parseInt(val, 10) || 16));
+      const size = Math.min(72, Math.max(8, parseInt(val, 10) || 16));
       currentFontSize = size;
-      const select = document.getElementById('font-size-select');
-      if ([...select.options].some(o => Number(o.value) === size)) {
-        select.value = String(size);
-      }
+      document.getElementById('font-size-input').value = size;
 
       if (selectedTextId !== null) {
         const targetItem = items.find(i => i.id === selectedTextId && i.type === 'text');
-        if (targetItem) {
+        if (targetItem && targetItem.fontSize !== size) {
+          saveHistory();
           targetItem.fontSize = size;
           const domBox = document.querySelector(`[data-item-id="${selectedTextId}"] .red-text-box`);
           if (domBox) {
@@ -335,6 +382,24 @@
       setFontSize(currentFontSize + delta);
     }
 
+    function toggleBold() {
+      currentBold = !currentBold;
+      document.getElementById('btn-bold').classList.toggle('active', currentBold);
+
+      if (selectedTextId !== null) {
+        const targetItem = items.find(i => i.id === selectedTextId && i.type === 'text');
+        if (targetItem) {
+          saveHistory();
+          targetItem.bold = currentBold;
+          const domBox = document.querySelector(`[data-item-id="${selectedTextId}"] .red-text-box`);
+          if (domBox) {
+            domBox.style.fontWeight = currentBold ? '700' : '400';
+          }
+        }
+      }
+    }
+
+    // Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
@@ -342,6 +407,19 @@
         return;
       }
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        toggleBold();
+        return;
+      }
+
+      // Allow typing numbers inside the font-size input box
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+        if (e.key === 'Enter') document.activeElement.blur();
+        return;
+      }
+
+      // While editing text inside a PDF box
       if (document.activeElement && document.activeElement.isContentEditable) {
         if (e.key === 'Escape') document.activeElement.blur();
         return;
@@ -351,12 +429,19 @@
       if (e.key === '2') setTool('cross');
       if (e.key === '3') setTool('text');
       if (e.key === '4') setTool('pen');
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+      if (e.key === '5') setTool('eraser');
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         undoLast();
       }
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
+        e.preventDefault();
+        redoLast();
+      }
     });
 
+    // Load PDF
     document.getElementById('pdf-upload').addEventListener('change', async (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -364,6 +449,8 @@
       const buffer = await file.arrayBuffer();
       originalPdfBytes = new Uint8Array(buffer);
       items = [];
+      undoStack = [];
+      redoStack = [];
       selectedTextId = null;
       await renderAllPages();
     });
@@ -389,7 +476,9 @@
 
         const wrapper = document.createElement('div');
         wrapper.className = 'page-wrapper ' + (
-          currentTool === 'text' ? 'cursor-text' : currentTool === 'pen' ? 'cursor-pen' : 'cursor-stamp'
+          currentTool === 'text' ? 'cursor-text' :
+          currentTool === 'pen' ? 'cursor-pen' :
+          currentTool === 'eraser' ? 'cursor-eraser' : 'cursor-stamp'
         );
         wrapper.style.width = viewport.width + 'px';
         wrapper.style.height = viewport.height + 'px';
@@ -418,25 +507,52 @@
       }
     }
 
+    function eraseStrokesNear(pageIndex, xRatio, yRatio) {
+      const threshold = 0.02;
+      const beforeCount = items.length;
+      const remaining = items.filter(item => {
+        if (item.pageIndex !== pageIndex || item.type !== 'pen') return true;
+        const hit = item.points.some(pt => Math.hypot(pt.xRatio - xRatio, pt.yRatio - yRatio) < threshold);
+        return !hit;
+      });
+      if (remaining.length !== beforeCount) {
+        saveHistory();
+        items = remaining;
+        return true;
+      }
+      return false;
+    }
+
     function setupPageInteractions(wrapper, pageIndex, annoLayer, drawCanvas) {
       let isDrawing = false;
+      let isErasing = false;
       let currentStroke = null;
 
       wrapper.addEventListener('mousedown', (e) => {
+        const rect = wrapper.getBoundingClientRect();
+        const xRatio = (e.clientX - rect.left) / rect.width;
+        const yRatio = (e.clientY - rect.top) / rect.height;
+
+        if (currentTool === 'eraser') {
+          isErasing = true;
+          if (eraseStrokesNear(pageIndex, xRatio, yRatio)) {
+            redrawPenCanvas(pageIndex, drawCanvas);
+          }
+          return;
+        }
+
         if (e.target.closest('.red-text-wrapper')) return;
 
         document.querySelectorAll('.red-text-wrapper.selected').forEach(el => el.classList.remove('selected'));
         selectedTextId = null;
 
-        const rect = wrapper.getBoundingClientRect();
-        const xRatio = (e.clientX - rect.left) / rect.width;
-        const yRatio = (e.clientY - rect.top) / rect.height;
-
         if (currentTool === 'tick' || currentTool === 'cross') {
+          saveHistory();
           const item = { id: Date.now() + Math.random(), pageIndex, type: currentTool, xRatio, yRatio };
           items.push(item);
-          renderSingleDOMItem(item, annoLayer, wrapper);
+          renderSingleDOMItem(item, annoLayer, wrapper, drawCanvas);
         } else if (currentTool === 'text') {
+          saveHistory();
           const item = {
             id: Date.now() + Math.random(),
             pageIndex,
@@ -444,13 +560,15 @@
             xRatio,
             yRatio,
             text: '',
-            fontSize: currentFontSize
+            fontSize: currentFontSize,
+            bold: currentBold
           };
           items.push(item);
           selectedTextId = item.id;
-          const box = renderSingleDOMItem(item, annoLayer, wrapper);
+          const box = renderSingleDOMItem(item, annoLayer, wrapper, drawCanvas);
           setTimeout(() => box.focus(), 0);
         } else if (currentTool === 'pen') {
+          saveHistory();
           isDrawing = true;
           const penWidth = parseFloat(document.getElementById('pen-width-select').value) || 2.5;
           currentStroke = {
@@ -465,27 +583,46 @@
       });
 
       wrapper.addEventListener('mousemove', (e) => {
-        if (!isDrawing || currentTool !== 'pen' || !currentStroke) return;
         const rect = wrapper.getBoundingClientRect();
         const xRatio = (e.clientX - rect.left) / rect.width;
         const yRatio = (e.clientY - rect.top) / rect.height;
+
+        if (isErasing && currentTool === 'eraser') {
+          if (eraseStrokesNear(pageIndex, xRatio, yRatio)) {
+            redrawPenCanvas(pageIndex, drawCanvas);
+          }
+          return;
+        }
+
+        if (!isDrawing || currentTool !== 'pen' || !currentStroke) return;
         currentStroke.points.push({ xRatio, yRatio });
         redrawPenCanvas(pageIndex, drawCanvas);
       });
 
       window.addEventListener('mouseup', () => {
         isDrawing = false;
+        isErasing = false;
         currentStroke = null;
       });
     }
 
-    function renderSingleDOMItem(item, annoLayer, pageWrapper) {
+    function renderSingleDOMItem(item, annoLayer, pageWrapper, drawCanvas) {
       if (item.type === 'tick' || item.type === 'cross') {
         const el = document.createElement('div');
         el.style.left = (item.xRatio * 100) + '%';
         el.style.top = (item.yRatio * 100) + '%';
         el.className = item.type === 'tick' ? 'red-tick' : 'red-cross';
         el.textContent = item.type === 'tick' ? '✓' : '✗';
+
+        el.addEventListener('mousedown', (e) => {
+          if (currentTool === 'eraser') {
+            e.stopPropagation();
+            saveHistory();
+            items = items.filter(i => i.id !== item.id);
+            el.remove();
+          }
+        });
+
         annoLayer.appendChild(el);
         return el;
       }
@@ -506,18 +643,39 @@
         box.className = 'red-text-box';
         box.contentEditable = 'true';
         box.spellcheck = false;
-        box.style.fontSize = ((item.fontSize || currentFontSize) * currentScale) + 'px';
+        const itemSize = item.fontSize || currentFontSize;
+        const itemBold = item.bold !== undefined ? item.bold : true;
+        box.style.fontSize = (itemSize * currentScale) + 'px';
+        box.style.fontWeight = itemBold ? '700' : '400';
         box.textContent = item.text;
 
+        let textBeforeEdit = item.text;
+
+        textWrap.addEventListener('mousedown', (e) => {
+          if (currentTool === 'eraser') {
+            e.stopPropagation();
+            saveHistory();
+            items = items.filter(i => i.id !== item.id);
+            textWrap.remove();
+            if (selectedTextId === item.id) selectedTextId = null;
+          }
+        });
+
         box.addEventListener('focus', () => {
+          if (currentTool === 'eraser') {
+            box.blur();
+            return;
+          }
+          textBeforeEdit = item.text;
           document.querySelectorAll('.red-text-wrapper.selected').forEach(el => el.classList.remove('selected'));
           textWrap.classList.add('selected');
           selectedTextId = item.id;
+
           currentFontSize = item.fontSize || 16;
-          const select = document.getElementById('font-size-select');
-          if ([...select.options].some(o => Number(o.value) === currentFontSize)) {
-            select.value = String(currentFontSize);
-          }
+          document.getElementById('font-size-input').value = currentFontSize;
+
+          currentBold = item.bold !== undefined ? item.bold : true;
+          document.getElementById('btn-bold').classList.toggle('active', currentBold);
         });
 
         box.addEventListener('input', () => {
@@ -529,12 +687,20 @@
             items = items.filter(i => i.id !== item.id);
             textWrap.remove();
             if (selectedTextId === item.id) selectedTextId = null;
+          } else if (box.innerText !== textBeforeEdit && textBeforeEdit !== '') {
+            // Snapshot edit for undo/redo
+            const currentVal = item.text;
+            item.text = textBeforeEdit;
+            saveHistory();
+            item.text = currentVal;
           }
         });
 
         let dragging = false;
         handle.addEventListener('mousedown', (e) => {
+          if (currentTool === 'eraser') return;
           e.stopPropagation();
+          saveHistory();
           dragging = true;
           selectedTextId = item.id;
           textWrap.classList.add('selected');
@@ -584,20 +750,31 @@
       annoLayer.innerHTML = '';
       items
         .filter(i => i.pageIndex === pageIndex && i.type !== 'pen')
-        .forEach(item => renderSingleDOMItem(item, annoLayer, pageWrapper));
+        .forEach(item => renderSingleDOMItem(item, annoLayer, pageWrapper, drawCanvas));
       redrawPenCanvas(pageIndex, drawCanvas);
     }
 
     function undoLast() {
-      if (items.length === 0) return;
-      items.pop();
+      if (undoStack.length === 0) return;
+      redoStack.push(JSON.stringify(items));
+      items = JSON.parse(undoStack.pop());
+      selectedTextId = null;
+      renderAllPages();
+    }
+
+    function redoLast() {
+      if (redoStack.length === 0) return;
+      undoStack.push(JSON.stringify(items));
+      items = JSON.parse(redoStack.pop());
+      selectedTextId = null;
       renderAllPages();
     }
 
     async function buildEvaluatedPdfBytes() {
       const { PDFDocument, rgb, StandardFonts } = PDFLib;
       const pdfDoc = await PDFDocument.load(originalPdfBytes.slice());
-      const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+      const regularFont = await pdfDoc.embedFont(StandardFonts.Helvetica);
       const pages = pdfDoc.getPages();
       const RED = rgb(0.86, 0.15, 0.15);
 
@@ -618,11 +795,12 @@
           page.drawLine({ start: { x: x - 7, y: y + 7 }, end: { x: x + 7, y: y - 7 }, thickness: 2.5, color: RED });
         } else if (item.type === 'text' && item.text && item.text.trim()) {
           const pdfFontSize = Math.round((item.fontSize || 16) * 0.8);
+          const activeFont = (item.bold !== false) ? boldFont : regularFont;
           const x = (item.xRatio * width) + 8;
           let y = height - (item.yRatio * height) - (pdfFontSize * 0.35);
           const lines = item.text.split('\n');
           for (const line of lines) {
-            page.drawText(line, { x, y, size: pdfFontSize, font, color: RED });
+            page.drawText(line, { x, y, size: pdfFontSize, font: activeFont, color: RED });
             y -= pdfFontSize * 1.25;
           }
         } else if (item.type === 'pen' && item.points.length > 1) {
